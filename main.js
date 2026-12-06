@@ -50,6 +50,19 @@
 
   // ── Shared pieces ───────────────────────────────────────
   function media(m, title) {
+    if (Array.isArray(m)) {
+      const slide = (item) => media(item, title) + (has(item?.caption) ? `<p class="media-caption">${esc(item.caption)}</p>` : "");
+      return m.length > 1
+        ? `<div class="media-carousel" role="group" aria-label="${esc(title)} clips">
+            <ul class="media-slides">${m.map((item) => `<li>${slide(item)}</li>`).join("")}</ul>
+            <div class="media-arrows">
+              <button class="media-arrow" type="button" data-dir="-1" aria-label="Previous clip">‹</button>
+              <button class="media-arrow" type="button" data-dir="1" aria-label="Next clip">›</button>
+            </div>
+            <div class="media-dots">${m.map((_, k) => `<button class="media-dot" type="button" aria-label="Clip ${k + 1}"></button>`).join("")}</div>
+          </div>`
+        : slide(m[0]);
+    }
     if (!m || !has(m.src)) {
       return `<div class="media"><div class="media-empty">
         <strong>Add a video or screenshot</strong>
@@ -110,15 +123,31 @@
         <div>
           <h3 class="tech-name">${esc(T.title)}</h3>
           ${has(T.summary) ? `<p class="tech-summary">${esc(T.summary)}</p>` : ""}
-          ${has(T.howItWorks) ? `<h4 class="block-title">How it works</h4><ol class="how">${T.howItWorks.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
         </div>
         <div>${media(T.media, T.title)}${stats(T.stats)}</div>
       </div>
+      ${has(T.howItWorks) ? `<h4 class="block-title how-title">How it works</h4><ol class="how">${T.howItWorks.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
       ${T.code && has(T.code.source) ? `<figure class="code" style="margin-inline:0">
         ${has(T.code.caption) ? `<figcaption class="code-caption">${esc(T.code.caption)}</figcaption>` : ""}
         <pre><code>${highlightLuau(T.code.source)}</code></pre></figure>` : ""}
       ${links(T.links)}`;
   }
+
+  // ── Clip carousels ──────────────────────────────────────
+  document.querySelectorAll(".media-carousel").forEach((c) => {
+    const slides = [...c.querySelectorAll(".media-slides > li")];
+    const dots = [...c.querySelectorAll(".media-dot")];
+    let i = 0;
+    const show = (n) => {
+      slides[i].querySelector("video")?.pause();
+      i = (n + slides.length) % slides.length;
+      slides.forEach((s, k) => (s.hidden = k !== i));
+      dots.forEach((d, k) => d.setAttribute("aria-current", k === i));
+    };
+    c.querySelectorAll(".media-arrow").forEach((b) => b.addEventListener("click", () => show(i + Number(b.dataset.dir))));
+    dots.forEach((d, k) => d.addEventListener("click", () => show(k)));
+    show(0);
+  });
 
   // ── Contact ─────────────────────────────────────────────
   const L = P.links || {};
